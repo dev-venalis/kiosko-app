@@ -18,6 +18,10 @@ entorno:
 - `AllowedOriginsList__0`, `AllowedOriginsList__1`, etc.: orígenes permitidos
   cuando el frontend se sirve separado durante desarrollo.
 - `Server__Host`, `Server__Port` y `Server__Scheme`: URL de escucha.
+- `Payments__Enabled`: interruptor global de pagos; es `false` por defecto.
+- `Payments__Banorte__IpAddress`, `Payments__Banorte__Port`,
+  `Payments__Banorte__User` y `Payments__Banorte__Password`: configuración
+  necesaria únicamente cuando `Payments__Enabled=true`.
 
 En producción, conserva `wwwroot/public` al reemplazar la publicación y otorga
 permisos de escritura al pool de IIS. La base SQLite puede mantenerse en
@@ -38,6 +42,16 @@ solo contiene `items`; la fecha, el consecutivo, el ID local y los totales se
 generan o validan en el servidor a partir del catálogo activo. Un reintento con
 la misma clave devuelve la orden existente sin volver a insertarla en el POS.
 
+Cuando `Payments__Enabled=false`, el checkout conserva el flujo anterior y no
+muestra la pantalla de pago con tarjeta.
+
+Cuando `Payments__Enabled=true`, la respuesta incluye `paymentEnabled=true` y
+el cliente puede elegir tarjeta. El frontend dirige a `/pago` y esa pantalla
+solicita `POST /api/ordenes/{id}/pago`. Una aprobación actualiza el pedido del
+POS como pago con tarjeta. Un rechazo o error técnico conserva la orden como no
+pagada y permite continuar mostrando un aviso. Un resultado incierto no se
+reintenta automáticamente para evitar un doble cobro.
+
 ## Desarrollo
 
 ```powershell
@@ -53,6 +67,10 @@ puerto configurado en `VITE_DEV_API_TARGET`.
 ```powershell
 dotnet publish KIOSKO.API\KIOSKO.API.csproj -c Release
 ```
+
+La publicación incluye `banorte-worker/PAYMENT.Banorte.exe` y `PINPAD.TPV`
+para la terminal x86. El worker se usa únicamente cuando
+`Payments__Enabled=true`.
 
 El publish incluye `wwwroot/index.html`, los assets compilados y una única copia
 de `KIOSKO.WEB/public`. Las imágenes de catálogo se generan en
